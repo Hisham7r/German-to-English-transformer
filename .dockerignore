@@ -1,0 +1,8 @@
+.venv/
+.git/
+__pycache__/
+**/__pycache__/
+*.pyc
+**/*.pyc
+experiments/*
+!experiments/best_model_weights.pt
