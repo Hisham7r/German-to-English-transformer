@@ -11,16 +11,12 @@ from tokenizers import Tokenizer
 
 ROOT = Path(__file__).resolve().parents[1]
 
-# Same reason as evaluate.py/decode.py: the model files import each other by
-# bare name, which only resolves with src/models on sys.path.
-sys.path.insert(0, str(ROOT / "src" / "models"))
-
-from check_text_fixes import fix_apostrophe, fix_hyphen
-from check_unseen_words import words
-from data.dataset import encode_source
-from data.detokenize import build_boundary_map, clean_decode, fix_punctuation_spacing
-from decode import greedy_decode
-from models.transformer import Transformer
+from src.check_text_fixes import fix_apostrophe, fix_hyphen
+from src.check_unseen_words import words
+from src.data.dataset import encode_source
+from src.data.detokenize import build_boundary_map, clean_decode, fix_punctuation_spacing
+from src.decode import greedy_decode
+from src.models.transformer import Transformer
 
 N = 200
 MIN_PAIR_COUNT = 3

@@ -2,7 +2,7 @@ import argparse
 
 import sacrebleu
 
-from analyze_outputs import has_repeated_ngram, load_pairs, longest_run
+from src.analyze_outputs import has_repeated_ngram, load_pairs, longest_run
 
 
 def main():

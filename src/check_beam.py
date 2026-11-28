@@ -1,4 +1,3 @@
-import sys
 import time
 from pathlib import Path
 
@@ -9,13 +8,12 @@ from datasets import load_dataset
 from tokenizers import Tokenizer
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src" / "models"))
 
-from analyze_outputs import has_repeated_ngram, longest_run
-from data.dataset import encode_source
-from data.detokenize import build_boundary_map, clean_decode
-from decode import beam_search_decode, greedy_decode
-from models.transformer import Transformer
+from src.analyze_outputs import has_repeated_ngram, longest_run
+from src.data.dataset import encode_source
+from src.data.detokenize import build_boundary_map, clean_decode
+from src.decode import beam_search_decode, greedy_decode
+from src.models.transformer import Transformer
 
 ALPHA = 0.6
 

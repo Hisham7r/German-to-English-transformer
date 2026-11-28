@@ -1,4 +1,3 @@
-import sys
 import time
 from pathlib import Path
 
@@ -8,11 +7,6 @@ from datasets import load_dataset
 from tokenizers import Tokenizer
 
 ROOT = Path(__file__).resolve().parents[1]
-
-# src/decode.py imports its sibling package by the bare name `models`
-# (`from models.decoder import ...`), which only resolves when src/ itself is on
-# sys.path. Under `python -m src.serve` only the repo root is, so add src/ here.
-sys.path.insert(0, str(ROOT / "src"))
 
 from src.data.dataset import encode_source
 from src.data.detokenize import build_boundary_map, clean_decode

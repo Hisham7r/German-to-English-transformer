@@ -1,6 +1,5 @@
 import argparse
 import math
-import sys
 import time
 from functools import partial
 from pathlib import Path
@@ -14,13 +13,9 @@ from torch.utils.data import DataLoader
 
 ROOT = Path(__file__).resolve().parents[1]
 
-# The model files import each other by bare name (`from decoder import ...`) so
-# each can also run standalone. That only resolves if src/models is on sys.path.
-sys.path.insert(0, str(ROOT / "src" / "models"))
-
-from data.dataset import TranslationDataset, collate_fn
-from models.transformer import Transformer
-from training.lr_schedule import get_warmup_lr_lambda
+from src.data.dataset import TranslationDataset, collate_fn
+from src.models.transformer import Transformer
+from src.training.lr_schedule import get_warmup_lr_lambda
 
 
 # ── SETUP ────────────────────────────────────────────────────────────────────

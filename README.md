@@ -78,8 +78,8 @@ Response:
 ### 4. Train
 
 ```bash
-python src/train.py              # full run; needs a GPU in practice
-python src/train.py --smoke      # tiny CPU check of the pipeline, not a real run
+python -m src.train              # full run; needs a GPU in practice
+python -m src.train --smoke      # tiny CPU check of the pipeline, not a real run
 ```
 
 Hyperparameters live in `configs/config.yaml`, not in the code.
@@ -87,7 +87,7 @@ Hyperparameters live in `configs/config.yaml`, not in the code.
 ### 5. Evaluate
 
 ```bash
-python src/evaluate.py --beam-size 1 --split test
+python -m src.evaluate --beam-size 1 --split test
 ```
 
 Flags: `--beam-size`, `--alpha`, `--split test|validation`, `--start`, `--limit`.

@@ -1,4 +1,3 @@
-import sys
 from pathlib import Path
 
 import torch
@@ -7,12 +6,8 @@ from tokenizers import Tokenizer
 
 ROOT = Path(__file__).resolve().parents[1]
 
-# Same reason as train.py: the model files import each other by bare name
-# (`from decoder import ...`), which only resolves with src/models on sys.path.
-sys.path.insert(0, str(ROOT / "src" / "models"))
-
-from models.decoder import generate_causal_mask
-from models.transformer import Transformer
+from src.models.decoder import generate_causal_mask
+from src.models.transformer import Transformer
 
 
 def greedy_decode(model, src, src_mask, max_len, sos_id, eos_id, device):
@@ -187,7 +182,7 @@ if __name__ == "__main__":
     print(f"Loaded checkpoint from epoch {checkpoint['epoch']}, val_loss {checkpoint['best_val_loss']:.4f}")
 
     # Try one real German sentence
-    from data.dataset import encode_source
+    from src.data.dataset import encode_source
     from datasets import load_dataset
 
     dataset_name = config["dataset"]["name"]

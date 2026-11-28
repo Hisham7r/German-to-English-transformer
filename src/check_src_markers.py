@@ -1,4 +1,3 @@
-import sys
 import time
 from pathlib import Path
 
@@ -10,13 +9,10 @@ from tokenizers import Tokenizer
 
 ROOT = Path(__file__).resolve().parents[1]
 
-# Same reason as evaluate.py: model files import each other by bare name.
-sys.path.insert(0, str(ROOT / "src" / "models"))
-
-from analyze_outputs import has_repeated_ngram, longest_run
-from data.detokenize import build_boundary_map, clean_decode
-from decode import greedy_decode
-from models.transformer import Transformer
+from src.analyze_outputs import has_repeated_ngram, longest_run
+from src.data.detokenize import build_boundary_map, clean_decode
+from src.decode import greedy_decode
+from src.models.transformer import Transformer
 
 N = 200
 
