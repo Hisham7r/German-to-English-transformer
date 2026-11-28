@@ -3,3 +3,5 @@ datasets
 sacrebleu
 pyyaml
 tokenizers
+fastapi
+uvicorn

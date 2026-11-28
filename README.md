@@ -43,7 +43,6 @@ The vocabulary is shared between both languages, and one weight matrix is used f
 python -m venv .venv
 .venv\Scripts\activate          # Windows; use source .venv/bin/activate on Linux or macOS
 pip install -r requirements.txt
-pip install fastapi uvicorn     # needed for the API; not yet in requirements.txt
 ```
 
 ### 2. Add the model weights
