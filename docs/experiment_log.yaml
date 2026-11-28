@@ -1,0 +1,151 @@
+# Experiment log: one training run and every reported result.
+# Sources: configs/config.yaml and PROGRESS.md. Values from anywhere else are
+# marked with a comment on the same line or just above it.
+
+project:
+  name: German-to-English Neural Machine Translation (Transformer from scratch)
+  framework: PyTorch
+  dataset:
+    name: Multi30k
+    hf_id: bentrevett/multi30k
+    source_language: de
+    target_language: en
+    sentence_pairs:
+      train: 29000
+      validation: 1014
+      test: 1000
+
+tokenizer:
+  type: BPE
+  shared_across_languages: true
+  vocab_size: 8000
+  special_tokens:
+    pad: "<pad>"
+    sos: "<sos>"
+    eos: "<eos>"
+    unk: "<unk>"
+  trained_on: train split only
+
+model:
+  d_model: 512
+  num_heads: 8
+  d_ff: 2048
+  num_layers: 6
+  max_len: 100
+  dropout: 0.1
+  weight_tying: three-way (encoder embedding, decoder embedding, output projection)
+  parameter_count: 48242496  # handoff notes; matches a count of the model built from config.yaml
+
+training:
+  config:
+    batch_size: 128
+    num_epochs: 40
+    warmup_steps: 4000
+    label_smoothing: 0.1  # training loss only; validation loss is unsmoothed
+    grad_clip_norm: 1.0
+    adam_betas: [0.9, 0.98]
+    adam_eps: 1.0e-9
+    seed: 42
+  hardware:
+    platform: Google Colab (free-tier GPU)
+    gpu_model: Tesla T4  # handoff notes
+    seconds_per_epoch: 99  # approximate; handoff notes
+  best_checkpoint:
+    epoch: 33
+    validation_loss: 1.7422
+    perplexity: 5.71
+  notes:
+    - >-
+      The first full-size run (warmup_steps 1000, 30 epochs) diverged around
+      epochs 4 to 8. Fixed with warmup_steps 4000 and 40 epochs.
+    - >-
+      Embedding init changed to std = d_model**-0.5. Initial loss at full size
+      fell from 344.6 to 12.9 (64 real pairs, eval mode).
+
+results:
+  official:
+    split: test
+    sentences: 1000
+    metric: BLEU
+    no_model_baseline:
+      method: copy the German source unchanged
+      bleu: 0.48
+    greedy:
+      german_input: with <sos>/<eos>, same as training
+      bleu: 37.58
+      precisions: [67.7, 44.9, 30.6, 21.4]
+      brevity_penalty: 1.000  # handoff notes; matches a re-score of the saved test output
+      length_ratio: 1.025
+
+findings:
+  input_marker_bug:
+    summary: >-
+      Training wrapped the German source in <sos>/<eos>; decoding did not.
+      Fixed with one shared encode_source function.
+    split: validation (first 200 sentences)
+    decoding: greedy
+    bleu_before_fix: 26.01
+    bleu_after_fix: 40.39
+
+  beam_search_vs_greedy:
+    split: validation (first 200 sentences)
+    beam_size: 4
+    length_alpha: 0.6
+    bleu_beam_4: 41.08
+    bleu_greedy: 40.39
+    paired_bootstrap:
+      resamples: 1000
+      seed: 42
+      mean_difference: 0.86
+      range_95_percent: [-0.29, 2.41]
+      share_of_resamples_beam_4_higher_percent: 90.4
+    conclusion: gain not proven (the 95% range includes zero)
+    speed:
+      beam_4_seconds_per_sentence: 9.63
+      beam_4_timed_on: validation sentences 150-199 (50 sentences)
+      greedy_seconds_per_sentence: 0.52
+      greedy_timed_on: test set (1,000 sentences)
+      slowdown: about 19x
+
+  heuristic_detokenizer:
+    split: validation (first 200 sentences)
+    decoding: greedy
+    conditions: >-
+      check_glue_rule.py, old single-id gluing rule, with hyphen and apostrophe
+      fixes applied to the output
+    unseen_words: 57
+    total_words: 2364
+    unseen_word_share_greedy_percent: 2.4
+    # Handoff notes. From a different run, check_unseen_words.py (no hyphen or
+    # apostrophe fixes): references 26 of 2,403; greedy 57 of 2,376, also 2.4%.
+    unseen_word_share_human_references_percent: 1.1
+
+invalid_results:
+  - split: test
+    decoding: greedy
+    bleu: 24.34
+    note: >-
+      measured with German input WITHOUT <sos>/<eos>; training used them;
+      not valid as quality numbers
+  - split: test
+    decoding: beam 4
+    bleu: 30.17
+    note: >-
+      measured with German input WITHOUT <sos>/<eos>; training used them;
+      not valid as quality numbers
+
+serving:
+  decoding: greedy
+  input: encode_source
+  output_cleanup: clean_decode
+  parity_test:
+    split: validation (first 200 sentences)
+    matched: 200
+    total: 200
+    result: passed
+
+known_limitations:
+  - Trained and evaluated on Multi30k image captions only.
+  - The vocabulary has no word-boundary marker, so word rejoining is heuristic.
+  - Beam size and length alpha are not tuned.
+  - Docker build not completed.
