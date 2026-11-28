@@ -98,6 +98,65 @@ def beam_search_decode(model, src, src_mask, max_len, sos_id, eos_id, device,
     return best_tokens, best_tokens[-1] == eos_id
 
 
+def beam_search_decode_batched(model, src, src_mask, max_len, sos_id, eos_id, device,
+                               beam_size=4, alpha=0.6):
+    """Same search as beam_search_decode, but all live beams go through the decoder
+    in ONE call per step (a batch of n_beams rows) instead of one call per beam.
+    All live beams have the same length at every step, so no padding is needed.
+    Should return exactly the same (ids, finished) as beam_search_decode."""
+    model.eval()
+    with torch.no_grad():
+        encoder_output = model.encoder(src, src_mask)  # [1, src_len, d_model]
+
+        beams = [([sos_id], 0.0)]
+        finished = []
+
+        for _ in range(max_len):
+            if not beams:
+                break
+
+            n_beams = len(beams)
+            tgt = torch.tensor([tokens for tokens, _ in beams], dtype=torch.long, device=device)  # [n_beams, cur_len]
+            tgt_mask = generate_causal_mask(tgt.size(1)).to(device)
+
+            # Cross-attention reshapes keys with the query's batch size, so the
+            # encoder output and source mask must be repeated once per live beam.
+            enc = encoder_output.expand(n_beams, -1, -1)
+            mask = src_mask.expand(n_beams, -1, -1)
+
+            decoder_output = model.decoder(tgt, enc, mask, tgt_mask)
+            logits = model.output_projection(decoder_output)
+
+            log_probs = torch.log_softmax(logits[:, -1, :], dim=-1)  # [n_beams, vocab]
+            top_log_probs, top_ids = torch.topk(log_probs, beam_size, dim=-1)  # [n_beams, beam_size]
+            top_log_probs = top_log_probs.tolist()
+            top_ids = top_ids.tolist()
+
+            candidates = []
+            for (tokens, score), lps, ids in zip(beams, top_log_probs, top_ids):
+                for log_prob, token_id in zip(lps, ids):
+                    candidates.append((tokens + [token_id], score + log_prob))
+
+            candidates.sort(key=lambda c: c[1], reverse=True)
+            beams = []
+            for tokens, score in candidates[:beam_size]:
+                if tokens[-1] == eos_id:
+                    finished.append((tokens, score))
+                else:
+                    beams.append((tokens, score))
+
+        pool = finished if finished else beams
+        if not pool:
+            return [sos_id], False
+
+        best_tokens, _ = max(
+            pool,
+            key=lambda c: c[1] / (len(c[0]) - 1) ** alpha,
+        )
+
+    return best_tokens, best_tokens[-1] == eos_id
+
+
 # ── Test-Block ────────────────────────────────────────────────────────────────
 
 if __name__ == "__main__":
