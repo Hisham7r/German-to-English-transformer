@@ -73,6 +73,8 @@ python -m uvicorn src.app:app --host 127.0.0.1 --port 8000
 
 Startup takes a while. The model loads, and the subword-boundary table is built from the training split, which needs the dataset to be available.
 
+Once the server runs, the translation page opens at http://127.0.0.1:8000/ in a browser.
+
 Then translate a sentence:
 
 ```bash
@@ -87,7 +89,7 @@ Response:
 {"translation": "A man is walking through the city.", "time_taken": 0.667}
 ```
 
-`time_taken` is seconds. The other endpoints are `GET /health`, `GET /` and the generated API docs at `/docs`.
+`time_taken` is seconds. `GET /` serves the translation page; the other endpoints are `GET /health` and the generated API docs at `/docs`. The input limit is 250 characters: empty text, text of only spaces and longer text return status 422.
 
 ### 4. Train
 
@@ -131,6 +133,7 @@ src/decode.py           greedy and beam search decoding
 src/evaluate.py         BLEU scoring on a split
 src/serve.py            load_model and translate
 src/app.py              FastAPI app
+src/static/index.html   web page served at /
 src/test_parity.py      serving parity test
 src/check_*.py          analysis scripts for individual experiments
 docs/experiment_log.yaml  the training run, every result, and the limitations

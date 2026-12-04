@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>German to English Translator</title>
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --card: #ffffff;
+    --border: #e5e7eb;
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+    --text: #111827;
+    --muted: #6b7280;
+    --field-readonly: #f9fafb;
+    --hover: #f3f4f6;
+    --error-bg: #fef2f2;
+    --error-border: #fecaca;
+    --error-text: #991b1b;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-size: 16px;
+    line-height: 1.5;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  .container {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 56px 24px 40px;
+  }
+
+  header { margin-bottom: 28px; }
+
+  h1 {
+    margin: 0 0 6px;
+    font-size: 1.75rem;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+  }
+
+  .subtitle { margin: 0; color: var(--muted); }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 1px 2px rgba(17, 24, 39, 0.04), 0 8px 24px rgba(17, 24, 39, 0.04);
+    padding: 28px;
+  }
+
+  .panels {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+  }
+
+  .panel {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .panel > label {
+    margin-bottom: 8px;
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  /* The textarea and the output share one class, so both panels have the same height. */
+  .field {
+    display: block;
+    width: 100%;
+    height: 240px;
+    margin: 0;
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font: inherit;
+    font-size: 1.0625rem;
+    line-height: 1.55;
+  }
+
+  textarea.field {
+    resize: none;
+    background: var(--card);
+  }
+
+  textarea.field::placeholder { color: var(--muted); }
+
+  output.field {
+    background: var(--field-readonly);
+    overflow-y: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  output.field:empty::before {
+    content: "Translation";
+    color: var(--muted);
+  }
+
+  .panel-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 36px;
+    margin-top: 8px;
+    color: var(--muted);
+    font-size: 0.875rem;
+  }
+
+  button {
+    font: inherit;
+    cursor: pointer;
+  }
+
+  button:disabled { cursor: not-allowed; }
+
+  .btn-secondary {
+    min-width: 72px;
+    padding: 5px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--card);
+    color: var(--text);
+    font-size: 0.875rem;
+  }
+
+  .btn-secondary:hover:not(:disabled) { background: var(--hover); }
+  .btn-secondary:disabled { color: #9ca3af; }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px;
+    margin-top: 20px;
+  }
+
+  .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 22px;
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    background: var(--accent);
+    color: #ffffff;
+    font-weight: 600;
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    background: var(--accent-hover);
+    border-color: var(--accent-hover);
+  }
+
+  .btn-primary:disabled:not(.is-loading) { opacity: 0.5; }
+  .btn-primary.is-loading { cursor: progress; }
+
+  .spinner {
+    display: none;
+    width: 16px;
+    height: 16px;
+    border: 2px solid rgba(255, 255, 255, 0.45);
+    border-top-color: #ffffff;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+
+  .is-loading .spinner { display: inline-block; }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  @media (prefers-reduced-motion: reduce) {
+    .spinner { animation-duration: 2.4s; }
+  }
+
+  .hint {
+    color: var(--muted);
+    font-size: 0.875rem;
+  }
+
+  .examples {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+    margin-top: 22px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+  }
+
+  .examples-label {
+    color: var(--muted);
+    font-size: 0.875rem;
+  }
+
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .chip {
+    padding: 5px 12px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--card);
+    color: var(--text);
+    font-size: 0.875rem;
+  }
+
+  .chip:hover:not(:disabled) {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .chip:disabled { color: #9ca3af; }
+
+  .error {
+    margin: 18px 0 0;
+    padding: 10px 14px;
+    border: 1px solid var(--error-border);
+    border-radius: 8px;
+    background: var(--error-bg);
+    color: var(--error-text);
+    font-size: 0.9375rem;
+  }
+
+  /* Stays in the page (so screen readers hear new messages) but takes no space when empty. */
+  .error:empty {
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  footer {
+    margin-top: 24px;
+    color: var(--muted);
+    font-size: 0.875rem;
+  }
+
+  footer p { margin: 0 0 4px; }
+
+  a { color: var(--accent); }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .field:focus-visible {
+    outline-offset: 0;
+    border-color: var(--accent);
+  }
+
+  @media (max-width: 720px) {
+    .container { padding: 32px 16px 32px; }
+    .card { padding: 20px; }
+    .panels { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>German to English Translator</h1>
+    <p class="subtitle">A Transformer built from scratch in PyTorch, trained on Multi30k</p>
+  </header>
+
+  <main class="card">
+    <div class="panels">
+      <div class="panel">
+        <label for="source">German</label>
+        <!-- maxlength must match MAX_INPUT_CHARS in src/app.py; the script reads it from here. -->
+        <textarea id="source" class="field" maxlength="250" placeholder="Enter German text"
+                  lang="de" spellcheck="false" autofocus></textarea>
+        <div class="panel-footer">
+          <span id="counter"></span>
+          <button type="button" id="clear" class="btn-secondary">Clear</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <label for="result">English</label>
+        <output id="result" class="field" for="source" aria-live="polite" tabindex="0" lang="en"></output>
+        <div class="panel-footer">
+          <span id="timing"></span>
+          <button type="button" id="copy" class="btn-secondary" disabled>Copy</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button type="button" id="translate" class="btn-primary" disabled>
+        <span class="spinner" aria-hidden="true"></span>
+        <span id="translate-label">Translate</span>
+      </button>
+      <span id="shortcut-hint" class="hint">or press Ctrl + Enter</span>
+    </div>
+
+    <p id="error" class="error" role="status" aria-live="polite"></p>
+
+    <div class="examples">
+      <span id="examples-label" class="examples-label">Try an example:</span>
+      <div class="chips" role="group" aria-labelledby="examples-label">
+        <button type="button" class="chip" lang="de">Ein Mann geht durch die Stadt.</button>
+        <button type="button" class="chip" lang="de">Zwei Kinder spielen im Park.</button>
+        <button type="button" class="chip" lang="de">Ein Hund läuft über die Wiese.</button>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <p>Trained on Multi30k image captions only. It works best on short descriptions of everyday scenes.</p>
+    <p><a href="https://github.com/Hisham7r/German-to-English-transformer" target="_blank" rel="noopener noreferrer">Source on GitHub</a></p>
+  </footer>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var source = document.getElementById("source");
+  var result = document.getElementById("result");
+  var counter = document.getElementById("counter");
+  var clearButton = document.getElementById("clear");
+  var copyButton = document.getElementById("copy");
+  var timing = document.getElementById("timing");
+  var translateButton = document.getElementById("translate");
+  var translateLabel = document.getElementById("translate-label");
+  var hint = document.getElementById("shortcut-hint");
+  var errorBox = document.getElementById("error");
+  var chips = document.querySelectorAll(".chip");
+
+  // One place for the limit on this page: the textarea's maxlength attribute.
+  var LIMIT = source.maxLength;
+
+  var MESSAGES = {
+    unreachable: "Could not reach the translation server. Check that it is running, then try again.",
+    invalid: "This text cannot be translated. Enter between 1 and " + LIMIT + " characters of German.",
+    general: "Something went wrong on the server. Please try again."
+  };
+
+  var loading = false;
+  var requestId = 0;        // lets a newer request (or Clear) make an older answer stale
+  var controller = null;    // aborts the request in flight when Clear is pressed
+  var copyTimer = null;
+
+  var platform = (navigator.userAgentData && navigator.userAgentData.platform) ||
+                 navigator.platform || navigator.userAgent || "";
+  var isMac = /Mac|iPhone|iPad|iPod/i.test(platform);
+  hint.textContent = isMac ? "or press \u2318 + Enter" : "or press Ctrl + Enter";
+
+  function updateCounter() {
+    counter.textContent = source.value.length + " / " + LIMIT;
+  }
+
+  function updateControls() {
+    translateButton.disabled = loading || source.value.trim() === "";
+    copyButton.disabled = loading || result.textContent === "";
+    for (var i = 0; i < chips.length; i++) {
+      chips[i].disabled = loading;
+    }
+  }
+
+  function setLoading(on) {
+    loading = on;
+    translateButton.classList.toggle("is-loading", on);
+    translateButton.setAttribute("aria-busy", on ? "true" : "false");
+    translateLabel.textContent = on ? "Translating..." : "Translate";
+    updateControls();
+  }
+
+  function showError(message) {
+    errorBox.textContent = message;
+    result.textContent = "";
+    timing.textContent = "";
+  }
+
+  function clearError() {
+    errorBox.textContent = "";
+  }
+
+  async function runTranslate() {
+    var text = source.value;
+    if (loading || text.trim() === "") {
+      return;
+    }
+
+    var id = ++requestId;
+    controller = typeof AbortController === "function" ? new AbortController() : null;
+    clearError();
+    setLoading(true);
+
+    try {
+      var response;
+      try {
+        response = await fetch("/translate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: text }),
+          signal: controller ? controller.signal : undefined
+        });
+      } catch (networkError) {
+        if (id === requestId) {
+          showError(MESSAGES.unreachable);
+        }
+        return;
+      }
+
+      if (id !== requestId) {
+        return;
+      }
+      if (response.status === 422) {
+        showError(MESSAGES.invalid);
+        return;
+      }
+      if (!response.ok) {
+        showError(MESSAGES.general);
+        return;
+      }
+
+      var data;
+      try {
+        data = await response.json();
+      } catch (badJson) {
+        data = null;
+      }
+      if (id !== requestId) {
+        return;
+      }
+      if (!data || typeof data.translation !== "string") {
+        showError(MESSAGES.general);
+        return;
+      }
+
+      result.textContent = data.translation;
+      timing.textContent = typeof data.time_taken === "number"
+        ? "Translated in " + data.time_taken.toFixed(2) + " s"
+        : "";
+    } catch (unexpected) {
+      if (id === requestId) {
+        showError(MESSAGES.general);
+      }
+    } finally {
+      if (id === requestId) {
+        controller = null;
+        setLoading(false);
+      }
+    }
+  }
+
+  function legacyCopy(text) {
+    var helper = document.createElement("textarea");
+    helper.value = text;
+    helper.setAttribute("readonly", "");
+    helper.style.position = "fixed";
+    helper.style.opacity = "0";
+    document.body.appendChild(helper);
+    helper.select();
+    var ok = false;
+    try {
+      ok = document.execCommand("copy");
+    } catch (copyError) {
+      ok = false;
+    }
+    document.body.removeChild(helper);
+    copyButton.focus();
+    return ok;
+  }
+
+  async function copyResult() {
+    var text = result.textContent;
+    if (!text) {
+      return;
+    }
+    var ok = false;
+    if (navigator.clipboard && window.isSecureContext) {
+      try {
+        await navigator.clipboard.writeText(text);
+        ok = true;
+      } catch (clipboardError) {
+        ok = false;
+      }
+    }
+    if (!ok) {
+      ok = legacyCopy(text);
+    }
+    copyButton.textContent = ok ? "Copied" : "Copy failed";
+    clearTimeout(copyTimer);
+    copyTimer = setTimeout(function () {
+      copyButton.textContent = "Copy";
+    }, 1500);
+  }
+
+  function clearAll() {
+    requestId++;                 // any answer still on its way is now stale
+    if (controller) {
+      controller.abort();
+      controller = null;
+    }
+    source.value = "";
+    result.textContent = "";
+    timing.textContent = "";
+    clearError();
+    setLoading(false);
+    updateCounter();
+    source.focus();
+  }
+
+  source.addEventListener("input", function () {
+    updateCounter();
+    updateControls();
+  });
+
+  translateButton.addEventListener("click", runTranslate);
+  clearButton.addEventListener("click", clearAll);
+  copyButton.addEventListener("click", copyResult);
+
+  for (var i = 0; i < chips.length; i++) {
+    chips[i].addEventListener("click", function (event) {
+      source.value = event.currentTarget.textContent.trim();
+      updateCounter();
+      updateControls();
+      runTranslate();
+    });
+  }
+
+  document.addEventListener("keydown", function (event) {
+    if (event.isComposing) {
+      return;
+    }
+    if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+      event.preventDefault();
+      runTranslate();
+    }
+  });
+
+  updateCounter();
+  updateControls();
+})();
+</script>
+</body>
+</html>
