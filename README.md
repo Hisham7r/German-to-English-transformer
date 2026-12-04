@@ -47,9 +47,23 @@ pip install -r requirements.txt
 
 ### 2. Add the model weights
 
-**The trained weights are not in this repository.** `experiments/` is gitignored because the file is 184.5 MiB.
+**The trained weights are not stored in this repository** (the file is 184.5 MiB, and `experiments/` is gitignored). They are attached to the [GitHub release v1.0](https://github.com/Hisham7r/German-to-English-transformer/releases/tag/v1.0) and can be downloaded here:
 
-To run the API, place `best_model_weights.pt` at `experiments/best_model_weights.pt`. To run `src/evaluate.py`, place the full checkpoint at `experiments/best_model.pt`.
+https://github.com/Hisham7r/German-to-English-transformer/releases/download/v1.0/best_model_weights.pt
+
+Save the file as `experiments/best_model_weights.pt`, creating the `experiments/` folder if it does not exist. That is all the API needs.
+
+To check the download, its SHA-256 is `0d3ac6fd514c0c730584e132984e90276ea41d9cf462ed1a2ff00ef0f9eb6d55`:
+
+```powershell
+Get-FileHash experiments\best_model_weights.pt -Algorithm SHA256
+```
+
+```bash
+sha256sum experiments/best_model_weights.pt
+```
+
+`src/evaluate.py` is the exception: it needs the full checkpoint at `experiments/best_model.pt`. That file (552.8 MiB, it also holds the optimizer state) is not published, so evaluating means training your own checkpoint first.
 
 ### 3. Start the API
 
