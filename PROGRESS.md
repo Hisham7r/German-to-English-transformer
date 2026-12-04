@@ -4,8 +4,8 @@
   - **Official result:** greedy decoding on all 1,000 test sentences, with `<sos>/<eos>` German input (same as training): **BLEU 37.58**. Beam 4 on the test set: **not run**.
   - **Rule:** tune on the validation split only. The test split is for final numbers.
   - **Beam 4 is on hold:** +0.69 BLEU on 200 validation sentences, **not proven** (bootstrap: beam 4 higher in 90.4% of resamples, range -0.29 to 2.41), and about 19x slower than greedy (9.63 s vs 0.52 s per sentence).
-  - **Phase 3 started:** local serving works (`src/serve.py`, `src/app.py` FastAPI); greedy parity with the saved validation outputs 200/200.
-  - **Next step:** add `fastapi`/`uvicorn` to `requirements.txt`, state the model's limits to users, then Docker and experiment tracking. Training stops (best checkpoint epoch 33, val loss 1.7422). The glue-rule check is done and the old rule is kept. A tokenizer retrain is deferred as an optional later experiment; an alpha test is not decided and not run.
+  - **Phase 3 under way:** local serving works (`src/serve.py`, `src/app.py` FastAPI); greedy parity with the saved validation outputs 200/200. `docs/experiment_log.yaml` records the run and every measured result. The README is rewritten. `src/` is a proper package, so scripts run as `python -m src.<name>`.
+  - **Next step:** pin `torch` in the `Dockerfile` and merge the `docker-setup` branch (the image has never been built); then user-facing limit text and example sentences, input guardrails, experiment tracking. Training stops (best checkpoint epoch 33, val loss 1.7422). The glue-rule check is done and the old rule is kept. A tokenizer retrain is deferred as an optional later experiment; an alpha test is not decided and not run.
   - **Backup:** `best_model_weights.pt` is backed up (confirmed by the user). It is not in git. `best_model.pt` (552.8 MiB, with optimizer state, only needed to resume training): backup **not confirmed**.
   - **Check scripts** (`src/check_*.py`):
     - `check_beam.py`: beam size 1 against greedy (identical ids?) and a beam-size table on the first 200 test sentences (run before the input fix).
@@ -46,13 +46,14 @@
     greedy / beam decode (decode.py) ─► clean_decode rejoin (detokenize.py) ─► BLEU 0.48 baseline / 37.58 greedy on test, with markers (evaluate.py)
                                                                           │
     [built, verified] ◄──────────────────────────────────────────────────┘
-    error analysis (analyze_outputs.py) ─► FastAPI (serve.py, app.py: built, local) ─► Docker (not started)
+    error analysis (analyze_outputs.py) ─► FastAPI (serve.py, app.py: built, local) ─► Docker (written on the unmerged docker-setup branch, never built)
   ```
 
   Repository map (tracked files):
 
   ```
-  CLAUDE.md, PROGRESS.md, README.md (2-line stub), requirements.txt, .gitignore, .vscode/settings.json
+  CLAUDE.md, PROGRESS.md, README.md (rewritten 2026-11-29), requirements.txt, .gitignore, .vscode/settings.json
+  docs/experiment_log.yaml       the single training run, every measured result, findings, invalid results, limits
   configs/config.yaml            all hyperparameters: dataset, tokenizer, model (512/6), sanity_check (128/2)
   data/bpe_tokenizer.json        trained tokenizer (tracked on purpose; combined_corpus.txt is gitignored)
   src/explore.py                 dataset inspection
@@ -81,6 +82,8 @@
 
   `experiments/` holds `best_model.pt` (580MB, the real Colab run, with optimizer/scheduler state), `best_model_weights.pt` (194MB, same run, only `epoch`/`best_val_loss`/`model_state` -- no optimizer state, created 2026-10-08; loaded by `src/serve.py`), result files (`test_translations*.txt`, `validation_translations*.txt`) and local smoke-test checkpoints; all gitignored.
 
+  Not on `main`: `Dockerfile`, `.dockerignore` and `requirements-serve.txt` live on the unmerged `docker-setup` branch (commit `c5fb5b5`). See Known Issues #15.
+
   ---
 
   ## 2. Current Status
@@ -103,7 +106,11 @@
   | Weeks 5–6 — beam search (`beam_search_decode` in `src/decode.py`, `decoding:` config, `evaluate.py --beam-size/--alpha`) | ✅ Implemented and verified; measured on 200 validation sentences only | `beam_size=1` matched `greedy_decode` on 100/100 sentences (checked before the input fix). Validation, first 200, with markers: beam 4 BLEU **41.08** (length ratio 0.971) vs. greedy **40.39**; paired bootstrap difference mean 0.86, range -0.29 to 2.41, beam 4 higher in 90.4% of resamples. **Not proven.** Beam 4 on the full test set with markers: **unmeasured**. Beam size and alpha not tuned; beam 2 unmeasured. |
   | Weeks 5–6 — other improvements | 🔴 Not Started | |
   | Weeks 7–8 — serving (`src/serve.py`, `src/app.py`) | ✅ Tested locally | Parity 200/200; endpoints checked with curl on 2026-11-25. Not deployed |
-  | Weeks 7–8 — Docker / tracking / README | 🔴 Not Started | |
+  | Weeks 7–8 — README (portfolio rewrite) | ✅ Completed | 10 sections; every number traceable to `docs/experiment_log.yaml`; commits `6fe91c7`, `63eefc6`, `7eea2ba` |
+  | Weeks 7–8 — experiment log (`docs/experiment_log.yaml`) | ✅ Completed | The single run, all measured results, the invalid no-marker results, findings, limits; commit `3882c30` |
+  | Weeks 7–8 — `src/` package imports | ✅ Completed and tested | Commit `7eea2ba`: absolute `from src.… import …` everywhere, no `sys.path.insert` left. Scripts run as `python -m src.<name>`; `python src/train.py` no longer works |
+  | Weeks 7–8 — Docker | ⚠️ Written, never built | On the **unmerged** `docker-setup` branch (`c5fb5b5`). Not built — this laptop cannot run docker — so nothing about it is verified; `torch` is unpinned. Known Issues #15 |
+  | Weeks 7–8 — experiment tracking (MLflow / W&B) | 🔴 Not Started | `docs/experiment_log.yaml` is a hand-written record, not a tracking tool |
   | Source `<sos>/<eos>` markers: training vs. decoding | ✅ Fixed and measured | Known Issues #11. Training-serving skew, fixed by one shared `encode_source` in `dataset.py`. Validation, first 200, greedy: 26.01 without markers, 40.39 with. Test, greedy, with markers: 37.58 |
   | AddNorm dropout placement vs. paper | ⚠️ Needs Verification | See Known Issues #1. Did not stop the real run from reaching ppl 5.71, so not urgent, but still an unresolved mismatch with the paper |
   | Full-size model training behavior (memory, speed, convergence) | ✅ Verified | Completed 40 configured epochs on Colab without the earlier divergence (after warmup 1000→4000, epochs 30→40) |
@@ -205,7 +212,14 @@
 
   ## 5. Next Steps
 
-  1. **Phase 3 (production), remaining:** add `fastapi`/`uvicorn` to `requirements.txt`; state the model's limits and give example sentences (README, `/docs`); input guardrails (empty/over-long text); Docker; experiment tracking; README. Before any public deployment: rate limiting and HTTPS. Training stops; the glue-rule check is done and the old rule is kept.
+  1. **Phase 3 (production), remaining, in order:**
+     1. **Docker:** pin `torch` in the `Dockerfile` (unpinned now; the tested `.venv` has 2.13.0+cpu), then merge `docker-setup` into `main` — a normal merge, not a fast-forward, because `main` is ahead of it. The build itself still cannot be run on this laptop, so the image stays unverified.
+     2. **Tell users the limits:** the README states them; the API itself does not. Add the limit text and example Multi30k-style sentences to the FastAPI description (visible at `/docs`).
+     3. **Input guardrails** in `app.py`: empty text, and text longer than `max_len` (Known Issues #14).
+     4. **Experiment tracking** (MLflow or W&B) — not started.
+     5. Before any public deployment: rate limiting and HTTPS.
+
+     Finished since 2026-11-25: `fastapi`/`uvicorn` in `requirements.txt` (`63eefc6`), `docs/experiment_log.yaml` (`3882c30`), the README rewrite (`6fe91c7`), batched beam search committed (`df11632`), package imports (`7eea2ba`). Training stops; the glue-rule check is done and the old rule is kept.
   2. **Beam 4 is on hold** (not proven, about 19x slower than greedy -- see START HERE). Beam 4 on the full test set with markers: not run.
   3. **Deferred, optional later experiments:** a tokenizer retrain with a proper boundary marker and a model retrain against it (Known Issues #2); the AddNorm dropout placement (Known Issues #1); a warmup comparison against 4000; an alpha test (not decided).
 
@@ -236,8 +250,13 @@
   | 2026-10-04 | **`evaluate.py` run on the laptop CPU** (first evaluated result, no-marker input, superseded); added `src/analyze_outputs.py` | The analysis script showed the punctuation-spacing artifact (Known Issues #2) doesn't move the BLEU score at all, and measured repetition (Known Issues #7, numbers in the Section 4 note). |
   | 2026-10-18 (recorded) | **Source-marker bug fixed: `encode_source` in `dataset.py`** (commit `2008819`); `evaluate.py` gets `_markers` file names and `--split` (committed in `a6a1dfa`) | Training-serving skew: training wrapped the German source in `<sos>/<eos>`, decoding did not. Validation, first 200, greedy: 26.01 without markers, 40.39 with. Test greedy with markers: 37.58. All earlier BLEU/repetition numbers are superseded. |
   | 2026-10-18 (recorded) | Beam 4 vs. greedy on 200 validation sentences, with markers: 41.08 vs. 40.39 | Two-part run (laptop battery died), join checked. Paired bootstrap: mean difference 0.86, range -0.29 to 2.41, beam 4 higher in 90.4% of resamples. Not proven. |
+  | 2026-11-25 | **Serving layer added** (commit `00ebc66`): `src/serve.py` (`load_model`, `translate`), `src/test_parity.py`, `src/app.py` (FastAPI) | German input goes through `encode_source` and output through the same `clean_decode` as `evaluate.py`, so the API cannot drift away from the evaluated path. Parity test: 200/200 on validation. |
+  | 2026-11-29 | Added `docs/experiment_log.yaml` (commit `3882c30`) | One machine-readable record of the single training run, every measured result, the superseded no-marker results and the known limits — so numbers no longer have to be dug out of this file. |
+  | 2026-11-29 | **README rewritten** (`6fe91c7`) and `fastapi`/`uvicorn` added to `requirements.txt` (`63eefc6`) | Portfolio-facing: results, pipeline, quick start, findings, structure, testing, limitations, roadmap. Every number traceable to `docs/experiment_log.yaml`; no other papers' numbers, no Docker success claim. |
+  | 2026-11-29 | **`src/` converted to absolute package imports** (commit `7eea2ba`) | Every `sys.path.insert` removed. Top-level scripts now run as `python -m src.train` / `python -m src.evaluate`; `python src/train.py` no longer works. **Supersedes the 2026-09-24 `sys.path` row above.** |
+  | 2026-11-29 | `Dockerfile`, `.dockerignore`, `requirements-serve.txt` committed on the `docker-setup` branch (`c5fb5b5`) | Not on `main`, and the image has never been built. Known Issues #15. |
 
-  New dependencies on 2026-11-25, installed in `.venv` but **not yet in `requirements.txt`**: `fastapi` (0.165.0), `uvicorn` (0.54.0). Earlier ones: torch, datasets, sacrebleu, pyyaml, tokenizers.
+  `requirements.txt` (unpinned, as it has always been): torch, datasets, sacrebleu, pyyaml, tokenizers, and `fastapi` + `uvicorn` added 2026-11-29 in commit `63eefc6`. The `.venv` has fastapi 0.165.0, uvicorn 0.54.0, torch 2.13.0+cpu. `requirements-serve.txt` on the `docker-setup` branch pins the serving subset only (no torch, no sacrebleu) and is not on `main`.
 
   ---
 
@@ -250,7 +269,7 @@
   | 3 | Source-side conventions differ: `dataset.py` wraps source with `<sos>/<eos>`, the sanity-check script does not. `collate_fn` also returns masks that `Transformer` ignores (it derives its own from `pad_id`). The same kind of mismatch between training and decoding is fixed -- see #11; the sanity-check script still does not wrap. | `src/data/dataset.py`, `src/models/overfit_sanity_check.py`, `src/models/transformer.py` | Unresolved | No; settle when writing `train.py` |
   | 4 | ✅ **Fixed -- `src/` is a proper package and every script uses absolute package imports** (`from src.models.transformer import ...`). No `sys.path.insert` remains anywhere in `src/`. Top-level scripts now run as modules (`python -m src.train`, `python -m src.evaluate`), **not** as `python src/train.py`, which no longer works; the model self-tests still run as `python -m src.models.<file>`. | `src/*.py`, `src/models/*.py` | Fixed | No |
   | 5 | `lr_schedule.py` has inconsistent 8-space indentation and no imports (unused, harmless). Cosmetic. | `src/training/lr_schedule.py` | Runs correctly | No |
-  | 6 | `README.md` is a 2-line stub. | `README.md` | Deferred to Phase 3 polish | No |
+  | 6 | ✅ **Fixed — `README.md` rewritten** (2026-11-29, commits `6fe91c7`, `63eefc6`, then `7eea2ba` for the `python -m` commands): 10 sections with a results table, the pipeline, quick start, findings, structure, testing, limitations and roadmap. Every number traceable to `docs/experiment_log.yaml`. | `README.md` | Fixed | No |
   | 7 | **Repetition in greedy output: most of what was measured earlier came from the input bug (#11), not from the model.** The old percentages (no-marker input) are in the Section 4 note only. With the correct input, test greedy (1,000 sentences, `evaluate.py` definitions) has hard loops (same word 3+ in a row) **3.0%**, repeated 3-word phrase **5.1%**, 4 ended without `<eos>`. Repetition is much lower but not gone. Whether beam 4 reduces it further with markers is **unmeasured** on the test set; on 200 validation sentences the beam 4 BLEU gain is not proven (bootstrap, #10). (`analyze_outputs.py` and `evaluate.py` use different definitions of repetition -- do not mix them.) | `src/decode.py`, `src/evaluate.py`, model behavior | Mostly explained by the input bug; remainder open | No |
   | 8 | **Beam search is slow: no KV cache, one sentence at a time, and `evaluate.py` still calls the unbatched `beam_search_decode`.** A batched version exists (#13) but is not wired in. In the old no-marker run the full test set at beam 4 took ~3.2 hours (11.53 s per sentence) vs. ~13 minutes for greedy; greedy with markers took 515 s. Beam 4 time on the full test set with markers is unmeasured. Limits how many beam sizes/alphas can be tried. | `src/decode.py` | Open | Slows tuning, nothing else |
   | 9 | **`best_model_weights.pt` is backed up** (confirmed by the user); it is not in git. `best_model.pt` (552.8 MiB, with optimizer state) is only needed to resume training, and its backup is **not confirmed**. | `experiments/` | weights backed up; full checkpoint not | No |
@@ -259,6 +278,7 @@
   | 12 | **Known limit: all results are on Multi30k image captions only** (short, clean, about 12 words). How the model does on other kinds of German text is not measured. | whole project | Known limit | No |
   | 13 | ✅ **Batched beam search verified and committed** (`beam_search_decode_batched`, commit `df11632`). 2026-11-29, laptop CPU, `best_model_weights.pt`, first 20 validation sentences, beam 4, alpha 0.6: 20/20 identical `(ids, finished)` to `beam_search_decode`; total decode time 300 s unbatched vs. 230 s batched (one run; other beam sizes and GPU not tested). Nothing calls it yet. The comparison script was temporary and is not in the repo. | `src/decode.py` | Verified, not wired in | No |
   | 14 | **Serving gaps.** `load_model()` tokenizes the whole train split at startup to build the boundary map (slow, needs the dataset available; a container health check needs a grace period). No input checks (empty or very long text is untested). Weights are not in git, so a fresh clone cannot serve. | `src/serve.py`, `src/app.py` | Open | Before deployment |
+  | 15 | **Docker is written, unbuilt and unmerged.** `Dockerfile`, `.dockerignore` and `requirements-serve.txt` are on the `docker-setup` branch (commit `c5fb5b5`), which is behind `main`, so merging it needs a normal merge, not a fast-forward. The image has **never been built** (this laptop cannot run docker), so nothing about it is verified beyond a `pip install --dry-run` check that the pinned serving deps resolve on Linux. `torch` in the `Dockerfile` is **unpinned** (installed from the PyTorch CPU index), so a later build can pull a version that was never tested against this code; the tested `.venv` has 2.13.0+cpu. The container also inherits the slow startup in #14, so a health check needs a grace period. | `Dockerfile`, `.dockerignore`, `requirements-serve.txt` (branch `docker-setup`) | Open | Before deployment |
 
   Environment gotchas (not bugs):
   - The Bash tool's terminal mangles UTF-8 (umlauts show as `�`); use PowerShell to view German text. Data on disk is correct.
@@ -311,6 +331,8 @@
   | `test_parity.py` | ✅ Passed | 200/200 validation sentences: input ids equal `encode_source`, and `translate()` output equals the saved beam-1 file |
   | `app.py` | ✅ Tested locally | curl: `/translate`, `/health`, `/` correct; `/docs` returned 200 (not opened in a browser by the agent); wrong body field returned 422 |
 
+  Package-import refactor (2026-11-29, commit `7eea2ba`) — every check passed: `python -m src.train --help` and `python -m src.evaluate --help`; all 8 model self-tests (`python -m src.models.<name>`); `import src.decode, src.serve, src.app`; 13 module import checks judged by exit code; `python -m py_compile` (never an import) for the files that have no `__main__` guard and real side effects — `src/data/tokenizer.py` would overwrite the tracked tokenizer, `src/models/overfit_sanity_check.py` would start a 500-step training loop, `src/baseline.py` would run a full BLEU evaluation, plus `src/explore.py`; uvicorn on 127.0.0.1:8000 with `GET /health` → `{"status":"ok"}`; and `python -m src.test_parity` → 200/200. Nothing in `experiments/`, `data/` or `configs/` was touched.
+
   ---
 
   ## 9. Important Decisions / References
@@ -338,4 +360,4 @@
 
   ---
 
-  Last Updated: 2026-11-29
+  Last Updated: 2026-12-04
